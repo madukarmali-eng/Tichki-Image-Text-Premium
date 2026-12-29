@@ -23,11 +23,9 @@ button:disabled{opacity:.55}button.green{background:#16834a}button.dark{backgrou
 <div class="wrap">
 <h1>📷 Tichki Image to Text</h1>
 <div class="sub">फोटोमधील मजकूर ओळखा आणि Word फाईल डाउनलोड करा.</div>
-
 <label>फोटो निवडा / कॅमेरा वापरा</label>
-<input id="imageInput" type="file" accept="image/*" capture="environment">
+<input id="imageInput" type="file" accept="image/*">
 <img id="preview" alt="निवडलेल्या फोटोचे पूर्वदृश्य">
-
 <label>मजकुराची भाषा</label>
 <select id="lang">
 <option value="mar+eng">मराठी + English</option>
@@ -36,19 +34,15 @@ button:disabled{opacity:.55}button.green{background:#16834a}button.dark{backgrou
 <option value="eng">English</option>
 <option value="hin+eng">हिंदी + English</option>
 </select>
-
 <button id="readBtn" class="green" onclick="readImage()">🔍 फोटोमधील मजकूर काढा</button>
 <div id="status" role="status">फोटो निवडा आणि मजकूर काढा बटण दाबा.</div>
-
 <label>ओळखलेला मजकूर (येथे दुरुस्ती करू शकता)</label>
 <textarea id="result" placeholder="फोटोमधील मजकूर येथे दिसेल..."></textarea>
-
 <button onclick="copyText()" class="dark">📋 मजकूर कॉपी करा</button>
 <button id="wordBtn" class="orange" onclick="downloadWord()">⬇️ Word फाईल डाउनलोड (.docx)</button>
 <button onclick="clearAll()" class="dark">🗑️ साफ करा</button>
 <p class="small">टीप: OCR साठी इंटरनेट आवश्यक आहे. छापील मजकूर अधिक अचूक ओळखला जातो. मोठा मजकूर Word फाईलमध्ये सेव्ह करता येतो. Word फाईल तयार करण्यासाठी इंटरनेट आवश्यक आहे.</p>
 </div>
-
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
 <script>
@@ -58,33 +52,40 @@ const statusBox=document.getElementById('status');
 const resultBox=document.getElementById('result');
 const readBtn=document.getElementById('readBtn');
 const wordBtn=document.getElementById('wordBtn');
+let previewUrl=null;
 
 imageInput.addEventListener('change',()=>{
   const file=imageInput.files && imageInput.files[0];
   if(!file)return;
-  if(!file.type.startsWith('image/')){statusBox.textContent='कृपया फोटो फाईल निवडा.';return;}
-  preview.src=URL.createObjectURL(file);preview.style.display='block';
+  if(!file.type.startsWith('image/')){statusBox.textContent='कृपया फोटो फाईल निवडा.';imageInput.value='';return;}
+  if(previewUrl)URL.revokeObjectURL(previewUrl);
+  previewUrl=URL.createObjectURL(file);
+  preview.src=previewUrl;
+  preview.style.display='block';
   statusBox.textContent='फोटो निवडला आहे. आता मजकूर काढा.';
 });
 
 async function readImage(){
   const file=imageInput.files && imageInput.files[0];
-  if(!file){statusBox.textContent='आधी फोटो निवडा.';return;}
+  if(!file){statusBox.textContent='आधी Gallery मधून फोटो निवडा.';return;}
   if(!window.Tesseract){statusBox.textContent='OCR सेवा लोड झाली नाही. इंटरनेट तपासा आणि पुन्हा प्रयत्न करा.';return;}
   readBtn.disabled=true;
+  let worker=null;
   try{
     statusBox.textContent='मजकूर ओळखत आहे... कृपया थांबा.';
     const lang=document.getElementById('lang').value;
-    const worker=await Tesseract.createWorker(lang,1,{logger:m=>{
+    worker=await Tesseract.createWorker(lang,1,{logger:m=>{
       if(m.status==='recognizing text')statusBox.textContent='मजकूर ओळखत आहे: '+Math.round((m.progress||0)*100)+'%';
       else if(m.status)statusBox.textContent=m.status+'...';
     }});
     const {data}=await worker.recognize(file);
-    await worker.terminate();
     resultBox.value=(data.text||'').trim();
     statusBox.textContent=resultBox.value?'मजकूर यशस्वीरीत्या काढला. आवश्यक असल्यास दुरुस्ती करा.':'मजकूर आढळला नाही. स्पष्ट फोटो वापरून पुन्हा प्रयत्न करा.';
   }catch(e){statusBox.textContent='मजकूर काढताना अडचण आली. इंटरनेट तपासा आणि पुन्हा प्रयत्न करा.';}
-  finally{readBtn.disabled=false;}
+  finally{
+    if(worker){try{await worker.terminate();}catch(e){}}
+    readBtn.disabled=false;
+  }
 }
 
 async function copyText(){
@@ -118,6 +119,7 @@ async function downloadWord(){
 
 function clearAll(){
   imageInput.value='';resultBox.value='';preview.removeAttribute('src');preview.style.display='none';
+  if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=null;}
   statusBox.textContent='साफ झाले. नवीन फोटो निवडा.';
 }
 </script>
