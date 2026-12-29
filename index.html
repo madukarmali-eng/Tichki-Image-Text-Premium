@@ -3,9 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tichki Image to Text</title>
+<title>Tichki Image to Text Premium</title>
 <style>
-*{box-sizing:border-box}body{font-family:Arial,"Nirmala UI",sans-serif;background:#eef4ff;margin:0;padding:16px;color:#172554}
+*{box-sizing:border-box}
+body{font-family:Arial,"Nirmala UI",sans-serif;background:#eef4ff;margin:0;padding:16px;color:#172554}
 .wrap{max-width:720px;margin:auto;background:#fff;padding:18px;border-radius:18px;box-shadow:0 4px 18px #0001}
 h1{text-align:center;color:#174ea6;font-size:25px;margin:8px 0}
 .sub{text-align:center;color:#52627a;margin-bottom:18px}
@@ -13,7 +14,10 @@ label{display:block;font-weight:bold;margin:14px 0 7px}
 input,select,textarea{width:100%;padding:12px;border:1px solid #bdcbe0;border-radius:10px;font-size:16px}
 textarea{min-height:230px;resize:vertical;line-height:1.6}
 button{border:0;border-radius:10px;padding:13px 14px;font-size:15px;font-weight:bold;color:white;background:#1769d2;margin:7px 4px 0 0;cursor:pointer}
-button:disabled{opacity:.55}button.green{background:#16834a}button.dark{background:#34445e}button.orange{background:#d97706}
+button:disabled{opacity:.55}
+button.green{background:#16834a}
+button.dark{background:#34445e}
+button.orange{background:#d97706}
 #status{background:#f1f6ff;padding:11px;border-radius:9px;margin-top:12px;min-height:42px}
 #preview{display:none;max-width:100%;max-height:260px;margin:12px auto;border-radius:10px}
 .small{font-size:13px;color:#64748b;line-height:1.5}
@@ -21,11 +25,13 @@ button:disabled{opacity:.55}button.green{background:#16834a}button.dark{backgrou
 </head>
 <body>
 <div class="wrap">
-<h1>📷 Tichki Image to Text</h1>
+<h1>📷 Tichki Image to Text Premium</h1>
 <div class="sub">फोटोमधील मजकूर ओळखा आणि Word फाईल डाउनलोड करा.</div>
+
 <label>फोटो निवडा / कॅमेरा वापरा</label>
 <input id="imageInput" type="file" accept="image/*">
 <img id="preview" alt="निवडलेल्या फोटोचे पूर्वदृश्य">
+
 <label>मजकुराची भाषा</label>
 <select id="lang">
 <option value="mar+eng">मराठी + English</option>
@@ -34,17 +40,23 @@ button:disabled{opacity:.55}button.green{background:#16834a}button.dark{backgrou
 <option value="eng">English</option>
 <option value="hin+eng">हिंदी + English</option>
 </select>
+
 <button id="readBtn" class="green" onclick="readImage()">🔍 फोटोमधील मजकूर काढा</button>
 <div id="status" role="status">फोटो निवडा आणि मजकूर काढा बटण दाबा.</div>
+
 <label>ओळखलेला मजकूर (येथे दुरुस्ती करू शकता)</label>
 <textarea id="result" placeholder="फोटोमधील मजकूर येथे दिसेल..."></textarea>
+
 <button onclick="copyText()" class="dark">📋 मजकूर कॉपी करा</button>
 <button id="wordBtn" class="orange" onclick="downloadWord()">⬇️ Word फाईल डाउनलोड (.docx)</button>
 <button onclick="clearAll()" class="dark">🗑️ साफ करा</button>
-<p class="small">टीप: OCR साठी इंटरनेट आवश्यक आहे. छापील मजकूर अधिक अचूक ओळखला जातो. मोठा मजकूर Word फाईलमध्ये सेव्ह करता येतो. Word फाईल तयार करण्यासाठी इंटरनेट आवश्यक आहे.</p>
+
+<p class="small">टीप: OCR आणि Word फाईल तयार करण्यासाठी इंटरनेट आवश्यक आहे. स्पष्ट फोटो वापरल्यास मजकूर अधिक अचूक ओळखला जातो.</p>
 </div>
+
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
+
 <script>
 const imageInput=document.getElementById('imageInput');
 const preview=document.getElementById('preview');
@@ -55,72 +67,162 @@ const wordBtn=document.getElementById('wordBtn');
 let previewUrl=null;
 
 imageInput.addEventListener('change',()=>{
-  const file=imageInput.files && imageInput.files[0];
-  if(!file)return;
-  if(!file.type.startsWith('image/')){statusBox.textContent='कृपया फोटो फाईल निवडा.';imageInput.value='';return;}
-  if(previewUrl)URL.revokeObjectURL(previewUrl);
-  previewUrl=URL.createObjectURL(file);
-  preview.src=previewUrl;
-  preview.style.display='block';
-  statusBox.textContent='फोटो निवडला आहे. आता मजकूर काढा.';
+ const file=imageInput.files && imageInput.files[0];
+ if(!file)return;
+
+ if(!file.type.startsWith('image/')){
+  statusBox.textContent='कृपया फोटो फाईल निवडा.';
+  imageInput.value='';
+  return;
+ }
+
+ if(previewUrl)URL.revokeObjectURL(previewUrl);
+ previewUrl=URL.createObjectURL(file);
+ preview.src=previewUrl;
+ preview.style.display='block';
+ statusBox.textContent='फोटो निवडला आहे. आता मजकूर काढा.';
 });
 
 async function readImage(){
-  const file=imageInput.files && imageInput.files[0];
-  if(!file){statusBox.textContent='आधी Gallery मधून फोटो निवडा.';return;}
-  if(!window.Tesseract){statusBox.textContent='OCR सेवा लोड झाली नाही. इंटरनेट तपासा आणि पुन्हा प्रयत्न करा.';return;}
-  readBtn.disabled=true;
-  let worker=null;
-  try{
-    statusBox.textContent='मजकूर ओळखत आहे... कृपया थांबा.';
-    const lang=document.getElementById('lang').value;
-    worker=await Tesseract.createWorker(lang,1,{logger:m=>{
-      if(m.status==='recognizing text')statusBox.textContent='मजकूर ओळखत आहे: '+Math.round((m.progress||0)*100)+'%';
-      else if(m.status)statusBox.textContent=m.status+'...';
-    }});
-    const {data}=await worker.recognize(file);
-    resultBox.value=(data.text||'').trim();
-    statusBox.textContent=resultBox.value?'मजकूर यशस्वीरीत्या काढला. आवश्यक असल्यास दुरुस्ती करा.':'मजकूर आढळला नाही. स्पष्ट फोटो वापरून पुन्हा प्रयत्न करा.';
-  }catch(e){statusBox.textContent='मजकूर काढताना अडचण आली. इंटरनेट तपासा आणि पुन्हा प्रयत्न करा.';}
-  finally{
-    if(worker){try{await worker.terminate();}catch(e){}}
-    readBtn.disabled=false;
+ const file=imageInput.files && imageInput.files[0];
+
+ if(!file){
+  statusBox.textContent='आधी Gallery मधून फोटो निवडा.';
+  return;
+ }
+
+ if(!window.Tesseract){
+  statusBox.textContent='OCR सेवा लोड झाली नाही. इंटरनेट तपासा.';
+  return;
+ }
+
+ readBtn.disabled=true;
+ let worker=null;
+
+ try{
+  statusBox.textContent='मजकूर ओळखत आहे... कृपया थांबा.';
+  const lang=document.getElementById('lang').value;
+
+  worker=await Tesseract.createWorker(lang,1,{
+   logger:m=>{
+    if(m.status==='recognizing text'){
+     statusBox.textContent='मजकूर ओळखत आहे: '+Math.round((m.progress||0)*100)+'%';
+    }else if(m.status){
+     statusBox.textContent=m.status+'...';
+    }
+   }
+  });
+
+  const {data}=await worker.recognize(file);
+  resultBox.value=(data.text||'').trim();
+
+  statusBox.textContent=resultBox.value
+   ?'मजकूर यशस्वीरीत्या काढला. आवश्यक असल्यास दुरुस्ती करा.'
+   :'मजकूर आढळला नाही. स्पष्ट फोटो वापरून पुन्हा प्रयत्न करा.';
+
+ }catch(e){
+  statusBox.textContent='मजकूर काढताना अडचण आली. इंटरनेट तपासा.';
+ }finally{
+  if(worker){
+   try{await worker.terminate();}catch(e){}
   }
+  readBtn.disabled=false;
+ }
 }
 
 async function copyText(){
-  const text=resultBox.value;
-  if(!text.trim()){statusBox.textContent='कॉपी करण्यासाठी मजकूर उपलब्ध नाही.';return;}
-  try{await navigator.clipboard.writeText(text);statusBox.textContent='मजकूर कॉपी झाला.';}
-  catch(e){resultBox.focus();resultBox.select();try{document.execCommand('copy');statusBox.textContent='मजकूर कॉपी झाला.';}catch(err){statusBox.textContent='कॉपी करता आली नाही. मजकूर निवडून Copy करा.';}}
+ const text=resultBox.value;
+
+ if(!text.trim()){
+  statusBox.textContent='कॉपी करण्यासाठी मजकूर उपलब्ध नाही.';
+  return;
+ }
+
+ try{
+  await navigator.clipboard.writeText(text);
+  statusBox.textContent='मजकूर कॉपी झाला.';
+ }catch(e){
+  resultBox.focus();
+  resultBox.select();
+  try{
+   document.execCommand('copy');
+   statusBox.textContent='मजकूर कॉपी झाला.';
+  }catch(err){
+   statusBox.textContent='मजकूर निवडून Copy करा.';
+  }
+ }
 }
 
 async function downloadWord(){
-  const text=resultBox.value;
-  if(!text.trim()){statusBox.textContent='Word फाईल तयार करण्यासाठी आधी मजकूर काढा किंवा लिहा.';return;}
-  if(!window.docx || !window.docx.Document){statusBox.textContent='Word सेवा लोड झाली नाही. इंटरनेट सुरू करून पेज पुन्हा उघडा.';return;}
-  wordBtn.disabled=true;statusBox.textContent='Word फाईल तयार होत आहे...';
-  try{
-    const {Document,Packer,Paragraph,TextRun}=window.docx;
-    const paragraphs=text.replace(/\r/g,'').split('\n').map(line=>
-      new Paragraph({children:[new TextRun({text:line || ' ',font:'Nirmala UI',size:24})],spacing:{after:120}})
-    );
-    const doc=new Document({sections:[{properties:{},children:paragraphs}]});
-    const blob=await Packer.toBlob(doc);
-    const url=URL.createObjectURL(blob);
-    const a=document.createElement('a');
-    a.href=url;a.download='Tichki_Image_to_Text.docx';
-    document.body.appendChild(a);a.click();a.remove();
-    setTimeout(()=>URL.revokeObjectURL(url),30000);
-    statusBox.textContent='Word फाईल डाउनलोड सुरू झाली. मोबाईलच्या Downloads फोल्डरमध्ये तपासा.';
-  }catch(e){statusBox.textContent='Word फाईल तयार झाली नाही. इंटरनेट तपासा आणि पुन्हा प्रयत्न करा.';}
-  finally{wordBtn.disabled=false;}
+ const text=resultBox.value;
+
+ if(!text.trim()){
+  statusBox.textContent='Word फाईल तयार करण्यासाठी आधी मजकूर लिहा.';
+  return;
+ }
+
+ if(!window.docx || !window.docx.Document){
+  statusBox.textContent='Word सेवा लोड झाली नाही. इंटरनेट तपासा.';
+  return;
+ }
+
+ wordBtn.disabled=true;
+ statusBox.textContent='Word फाईल तयार होत आहे...';
+
+ try{
+  const {Document,Packer,Paragraph,TextRun}=window.docx;
+
+  const paragraphs=text.replace(/\r/g,'').split('\n').map(line=>
+   new Paragraph({
+    children:[new TextRun({
+     text:line || ' ',
+     font:'Nirmala UI',
+     size:24
+    })],
+    spacing:{after:120}
+   })
+  );
+
+  const doc=new Document({
+   sections:[{
+    properties:{},
+    children:paragraphs
+   }]
+  });
+
+  const blob=await Packer.toBlob(doc);
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+
+  a.href=url;
+  a.download='Tichki_Image_to_Text.docx';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+
+  statusBox.textContent='Word फाईल डाउनलोड सुरू झाली. Downloads मध्ये तपासा.';
+
+ }catch(e){
+  statusBox.textContent='Word फाईल तयार झाली नाही. पुन्हा प्रयत्न करा.';
+ }finally{
+  wordBtn.disabled=false;
+ }
 }
 
 function clearAll(){
-  imageInput.value='';resultBox.value='';preview.removeAttribute('src');preview.style.display='none';
-  if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=null;}
-  statusBox.textContent='साफ झाले. नवीन फोटो निवडा.';
+ imageInput.value='';
+ resultBox.value='';
+ preview.removeAttribute('src');
+ preview.style.display='none';
+
+ if(previewUrl){
+  URL.revokeObjectURL(previewUrl);
+  previewUrl=null;
+ }
+
+ statusBox.textContent='साफ झाले. नवीन फोटो निवडा.';
 }
 </script>
 </body>
