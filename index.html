@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="mr">
 <head>
@@ -8,60 +9,43 @@
 *{box-sizing:border-box}
 body{font-family:Arial,"Nirmala UI",sans-serif;background:#eef4ff;margin:0;padding:16px;color:#172554}
 .wrap{max-width:720px;margin:auto;background:#fff;padding:18px;border-radius:18px;box-shadow:0 4px 18px #0001}
-h1{text-align:center;color:#174ea6;font-size:25px;margin:8px 0}
+h1{text-align:center;color:#174ea6;font-size:25px}
 .sub{text-align:center;color:#52627a;margin-bottom:18px}
 label{display:block;font-weight:bold;margin:14px 0 7px}
 input,select,textarea{width:100%;padding:12px;border:1px solid #bdcbe0;border-radius:10px;font-size:16px}
 textarea{min-height:230px;resize:vertical;line-height:1.6}
 button{border:0;border-radius:10px;padding:13px 14px;font-size:15px;font-weight:bold;color:white;background:#1769d2;margin:7px 4px 0 0;cursor:pointer}
 button:disabled{opacity:.55}
-button.green{background:#16834a}
-button.dark{background:#34445e}
-button.orange{background:#d97706}
- a.green,a.orange{
-display:block;
-padding:13px;
-margin:10px 0;
-border-radius:10px;
-color:white;
-text-decoration:none;
-font-weight:bold;
-text-align:center;
-}
-a.green{background:#16834a}
-a.orange{background:#d97706}
+.green{background:#16834a}
+.dark{background:#34445e}
+.orange{background:#d97706}
+#paymentArea{background:#eaf2ff;padding:15px;border-radius:12px;margin:18px 0;text-align:center}
+#paymentArea h2{color:#174ea6}
 #status{background:#f1f6ff;padding:11px;border-radius:9px;margin-top:12px;min-height:42px}
 #preview{display:none;max-width:100%;max-height:260px;margin:12px auto;border-radius:10px}
 .small{font-size:13px;color:#64748b;line-height:1.5}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
 <div class="wrap">
+
 <h1>📷 Tichki Image to Text Premium</h1>
 <div class="sub">फोटोमधील मजकूर ओळखा आणि Word फाईल डाउनलोड करा.</div>
-<div style="background:#eaf2ff;padding:15px;border-radius:12px;margin:18px 0;text-align:center">
-<h2 style="color:#174ea6">⭐ Premium Subscription</h2>
 
+<div id="paymentArea">
+<h2>⭐ Premium Subscription</h2>
 <h3>Monthly Plan - ₹25</h3>
-<a href="https://rzp.io/rzp/1oe9bnA"
-target="_blank" rel="noopener"
-class="green">
-Pay ₹25 Monthly
-</a>
-
-<hr style="margin:15px">
-
+<button class="green" onclick="buyPlan('monthly')">Pay ₹25 Monthly</button>
+<hr>
 <h3>Yearly Plan - ₹250</h3>
-<a href="https://rzp.io/rzp/X28EgfqZ"
-target="_blank" rel="noopener"
-class="orange">
-Pay ₹250 Yearly
-</a>
- 
+<button class="orange" onclick="buyPlan('yearly')">Pay ₹250 Yearly</button>
 </div>
+
+<div id="appArea" hidden>
 <label>फोटो निवडा / कॅमेरा वापरा</label>
 <input id="imageInput" type="file" accept="image/*">
-<img id="preview" alt="निवडलेल्या फोटोचे पूर्वदृश्य">
+<img id="preview" alt="फोटो पूर्वदृश्य">
 
 <label>मजकुराची भाषा</label>
 <select id="lang">
@@ -73,188 +57,242 @@ Pay ₹250 Yearly
 </select>
 
 <button id="readBtn" class="green" onclick="readImage()">🔍 फोटोमधील मजकूर काढा</button>
-<div id="status" role="status">फोटो निवडा आणि मजकूर काढा बटण दाबा.</div>
 
-<label>ओळखलेला मजकूर (येथे दुरुस्ती करू शकता)</label>
+<label>ओळखलेला मजकूर</label>
 <textarea id="result" placeholder="फोटोमधील मजकूर येथे दिसेल..."></textarea>
 
 <button onclick="copyText()" class="dark">📋 मजकूर कॉपी करा</button>
-<button id="wordBtn" class="orange" onclick="downloadWord()">⬇️ Word फाईल डाउनलोड (.docx)</button>
+<button id="wordBtn" class="orange" onclick="downloadWord()">⬇️ Word डाउनलोड (.docx)</button>
 <button onclick="clearAll()" class="dark">🗑️ साफ करा</button>
-
-<p class="small">टीप: OCR आणि Word फाईल तयार करण्यासाठी इंटरनेट आवश्यक आहे. स्पष्ट फोटो वापरल्यास मजकूर अधिक अचूक ओळखला जातो.</p>
+<p class="small">OCR आणि Word साठी इंटरनेट आवश्यक आहे.</p>
 </div>
 
+<div id="status">सदस्यत्व तपासत आहे...</div>
+</div>
+
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
 
 <script>
-const imageInput=document.getElementById('imageInput');
-const preview=document.getElementById('preview');
-const statusBox=document.getElementById('status');
-const resultBox=document.getElementById('result');
-const readBtn=document.getElementById('readBtn');
-const wordBtn=document.getElementById('wordBtn');
+const WORKER_URL="https://tichki-image-text-payment.madukarmali.workers.dev";
+
+const imageInput=document.getElementById("imageInput");
+const preview=document.getElementById("preview");
+const statusBox=document.getElementById("status");
+const resultBox=document.getElementById("result");
+const readBtn=document.getElementById("readBtn");
+const wordBtn=document.getElementById("wordBtn");
+
 let previewUrl=null;
+let customerId=localStorage.getItem("tichki_customer_id");
 
-imageInput.addEventListener('change',()=>{
- const file=imageInput.files && imageInput.files[0];
+if(!customerId){
+ customerId=crypto.randomUUID();
+ localStorage.setItem("tichki_customer_id",customerId);
+}
+
+async function api(action,extra={}){
+ const response=await fetch(WORKER_URL,{
+  method:"POST",
+  headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({
+   action,
+   customer_id:customerId,
+   ...extra
+  })
+ });
+ const data=await response.json();
+ if(!response.ok) throw new Error(data.error||"Request failed");
+ return data;
+}
+
+async function checkMembership(){
+ document.getElementById("appArea").hidden=true;
+ document.getElementById("paymentArea").hidden=false;
+ statusBox.textContent="सदस्यत्व तपासत आहे...";
+
+ try{
+  const data=await api("check_access");
+  if(data.active){
+   document.getElementById("appArea").hidden=false;
+   document.getElementById("paymentArea").hidden=true;
+   statusBox.textContent="Premium सुरू आहे. समाप्ती तारीख: "+
+    new Date(data.expires_at).toLocaleDateString("en-IN");
+  }else{
+   statusBox.textContent="Premium वापरण्यासाठी सदस्यत्व घ्या.";
+  }
+ }catch(e){
+  statusBox.textContent="सदस्यत्व तपासता आले नाही. इंटरनेट तपासा.";
+ }
+}
+
+async function buyPlan(plan){
+ try{
+  if(!window.Razorpay) throw new Error("Razorpay लोड झाले नाही.");
+
+  statusBox.textContent="पेमेंट ऑर्डर तयार होत आहे...";
+  const order=await api("create_order",{plan});
+
+  const checkout=new Razorpay({
+   key:order.key_id,
+   amount:order.amount,
+   currency:order.currency,
+   name:"Tichki Image to Text Premium",
+   description:plan==="monthly"?"Monthly Membership":"Yearly Membership",
+   order_id:order.order_id,
+
+   handler:async function(response){
+    statusBox.textContent="पेमेंट पडताळत आहे...";
+    try{
+     const result=await api("verify_payment",{
+      order_id:response.razorpay_order_id,
+      payment_id:response.razorpay_payment_id,
+      signature:response.razorpay_signature
+     });
+     if(result.verified){
+      alert("पेमेंट यशस्वी!");
+      await checkMembership();
+     }
+    }catch(e){
+     statusBox.textContent="पेमेंट पडताळणी अयशस्वी. मदत घ्या.";
+    }
+   },
+   modal:{ondismiss:function(){
+    statusBox.textContent="पेमेंट प्रक्रिया पूर्ण झाली नाही.";
+   }},
+   theme:{color:"#1769d2"}
+  });
+  checkout.open();
+ }catch(e){
+  statusBox.textContent="पेमेंट सुरू झाले नाही: "+e.message;
+ }
+}
+
+imageInput.addEventListener("change",()=>{
+ const file=imageInput.files&&imageInput.files[0];
  if(!file)return;
-
- if(!file.type.startsWith('image/')){
-  statusBox.textContent='कृपया फोटो फाईल निवडा.';
-  imageInput.value='';
+ if(!file.type.startsWith("image/")){
+  statusBox.textContent="कृपया फोटो फाईल निवडा.";
+  imageInput.value="";
   return;
  }
-
  if(previewUrl)URL.revokeObjectURL(previewUrl);
  previewUrl=URL.createObjectURL(file);
  preview.src=previewUrl;
- preview.style.display='block';
- statusBox.textContent='फोटो निवडला आहे. आता मजकूर काढा.';
+ preview.style.display="block";
+ statusBox.textContent="फोटो निवडला आहे.";
 });
 
 async function readImage(){
- const file=imageInput.files && imageInput.files[0];
-
+ const file=imageInput.files&&imageInput.files[0];
  if(!file){
-  statusBox.textContent='आधी Gallery मधून फोटो निवडा.';
+  statusBox.textContent="आधी Gallery मधून फोटो निवडा.";
   return;
  }
-
  if(!window.Tesseract){
-  statusBox.textContent='OCR सेवा लोड झाली नाही. इंटरनेट तपासा.';
+  statusBox.textContent="OCR सेवा लोड झाली नाही.";
   return;
  }
 
  readBtn.disabled=true;
  let worker=null;
-
  try{
-  statusBox.textContent='मजकूर ओळखत आहे... कृपया थांबा.';
-  const lang=document.getElementById('lang').value;
-
+  statusBox.textContent="मजकूर ओळखत आहे...";
+  const lang=document.getElementById("lang").value;
   worker=await Tesseract.createWorker(lang,1,{
    logger:m=>{
-    if(m.status==='recognizing text'){
-     statusBox.textContent='मजकूर ओळखत आहे: '+Math.round((m.progress||0)*100)+'%';
-    }else if(m.status){
-     statusBox.textContent=m.status+'...';
+    if(m.status==="recognizing text"){
+     statusBox.textContent="मजकूर ओळखत आहे: "+
+      Math.round((m.progress||0)*100)+"%";
     }
    }
   });
-
   const {data}=await worker.recognize(file);
-  resultBox.value=(data.text||'').trim();
-
-  statusBox.textContent=resultBox.value
-   ?'मजकूर यशस्वीरीत्या काढला. आवश्यक असल्यास दुरुस्ती करा.'
-   :'मजकूर आढळला नाही. स्पष्ट फोटो वापरून पुन्हा प्रयत्न करा.';
-
+  resultBox.value=(data.text||"").trim();
+  statusBox.textContent=resultBox.value?
+   "मजकूर यशस्वीरीत्या काढला.":"मजकूर आढळला नाही.";
  }catch(e){
-  statusBox.textContent='मजकूर काढताना अडचण आली. इंटरनेट तपासा.';
+  statusBox.textContent="मजकूर काढताना अडचण आली.";
  }finally{
-  if(worker){
-   try{await worker.terminate();}catch(e){}
-  }
+  if(worker){try{await worker.terminate();}catch(e){}}
   readBtn.disabled=false;
  }
 }
 
 async function copyText(){
  const text=resultBox.value;
-
  if(!text.trim()){
-  statusBox.textContent='कॉपी करण्यासाठी मजकूर उपलब्ध नाही.';
+  statusBox.textContent="कॉपी करण्यासाठी मजकूर नाही.";
   return;
  }
-
  try{
   await navigator.clipboard.writeText(text);
-  statusBox.textContent='मजकूर कॉपी झाला.';
+  statusBox.textContent="मजकूर कॉपी झाला.";
  }catch(e){
   resultBox.focus();
   resultBox.select();
   try{
-   document.execCommand('copy');
-   statusBox.textContent='मजकूर कॉपी झाला.';
+   document.execCommand("copy");
+   statusBox.textContent="मजकूर कॉपी झाला.";
   }catch(err){
-   statusBox.textContent='मजकूर निवडून Copy करा.';
+   statusBox.textContent="मजकूर निवडून Copy करा.";
   }
  }
 }
 
 async function downloadWord(){
  const text=resultBox.value;
-
  if(!text.trim()){
-  statusBox.textContent='Word फाईल तयार करण्यासाठी आधी मजकूर लिहा.';
+  statusBox.textContent="आधी मजकूर लिहा.";
   return;
  }
-
- if(!window.docx || !window.docx.Document){
-  statusBox.textContent='Word सेवा लोड झाली नाही. इंटरनेट तपासा.';
+ if(!window.docx||!window.docx.Document){
+  statusBox.textContent="Word सेवा लोड झाली नाही.";
   return;
  }
-
  wordBtn.disabled=true;
- statusBox.textContent='Word फाईल तयार होत आहे...';
-
  try{
   const {Document,Packer,Paragraph,TextRun}=window.docx;
-
-  const paragraphs=text.replace(/\r/g,'').split('\n').map(line=>
+  const paragraphs=text.replace(/\r/g,"").split("\n").map(line=>
    new Paragraph({
-    children:[new TextRun({
-     text:line || ' ',
-     font:'Nirmala UI',
-     size:24
-    })],
+    children:[new TextRun({text:line||" ",font:"Nirmala UI",size:24})],
     spacing:{after:120}
    })
   );
-
   const doc=new Document({
-   sections:[{
-    properties:{},
-    children:paragraphs
-   }]
+   sections:[{properties:{},children:paragraphs}]
   });
-
   const blob=await Packer.toBlob(doc);
   const url=URL.createObjectURL(blob);
-  const a=document.createElement('a');
-
+  const a=document.createElement("a");
   a.href=url;
-  a.download='Tichki_Image_to_Text.docx';
+  a.download="Tichki_Image_to_Text.docx";
   document.body.appendChild(a);
   a.click();
   a.remove();
-
   setTimeout(()=>URL.revokeObjectURL(url),30000);
-
-  statusBox.textContent='Word फाईल डाउनलोड सुरू झाली. Downloads मध्ये तपासा.';
-
+  statusBox.textContent="Word फाईल डाउनलोड सुरू झाली.";
  }catch(e){
-  statusBox.textContent='Word फाईल तयार झाली नाही. पुन्हा प्रयत्न करा.';
+  statusBox.textContent="Word फाईल तयार झाली नाही.";
  }finally{
   wordBtn.disabled=false;
  }
 }
 
 function clearAll(){
- imageInput.value='';
- resultBox.value='';
- preview.removeAttribute('src');
- preview.style.display='none';
-
+ imageInput.value="";
+ resultBox.value="";
+ preview.removeAttribute("src");
+ preview.style.display="none";
  if(previewUrl){
   URL.revokeObjectURL(previewUrl);
   previewUrl=null;
  }
-
- statusBox.textContent='साफ झाले. नवीन फोटो निवडा.';
+ statusBox.textContent="साफ झाले. नवीन फोटो निवडा.";
 }
+
+checkMembership();
 </script>
 </body>
 </html>
