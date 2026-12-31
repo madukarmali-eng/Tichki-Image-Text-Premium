@@ -188,8 +188,10 @@ async function api(action, extra = {}) {
  const data = await response.json();
 
  if (!response.ok) {
-  throw new Error(data.error || "Request failed");
- }
+ throw new Error(
+  data.error + " : " + JSON.stringify(data.details || {})
+ );
+}
 
  return data;
 }
