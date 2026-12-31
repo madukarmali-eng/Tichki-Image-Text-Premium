@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="mr">
 <head>
@@ -31,7 +30,7 @@ button{
  font-size:17px;font-weight:bold;color:white;
  background:#1769d2;margin:7px 4px;cursor:pointer
 }
-button:disabled{opacity:.5}
+button:disabled{opacity:.5;cursor:not-allowed}
 .green{background:#16834a}
 .orange{background:#d97706}
 .dark{background:#34445e}
@@ -48,7 +47,7 @@ textarea{min-height:230px;line-height:1.7;resize:vertical}
 }
 #status{
  background:#f1f6ff;padding:13px;border-radius:10px;
- margin-top:15px;line-height:1.6
+ margin-top:15px;line-height:1.6;word-break:break-word
 }
 .small{font-size:13px;color:#64748b;line-height:1.6}
 [hidden]{display:none!important}
@@ -68,14 +67,14 @@ textarea{min-height:230px;line-height:1.7;resize:vertical}
 <h2>⭐ Premium Subscription</h2>
 
 <div class="plan">Monthly Plan - ₹25</div>
-<button class="green paybtn" onclick="buyPlan('monthly')">
+<button id="monthlyBtn" class="green paybtn" onclick="buyPlan('monthly')">
 Pay ₹25 Monthly
 </button>
 
 <hr>
 
 <div class="plan">Yearly Plan - ₹250</div>
-<button class="orange paybtn" onclick="buyPlan('yearly')">
+<button id="yearlyBtn" class="orange paybtn" onclick="buyPlan('yearly')">
 Pay ₹250 Yearly
 </button>
 </div>
@@ -83,12 +82,12 @@ Pay ₹250 Yearly
 <!-- PREMIUM OCR AREA -->
 <div id="appArea" hidden>
 
-<label>फोटो निवडा / कॅमेरा वापरा</label>
+<label for="imageInput">फोटो निवडा / कॅमेरा वापरा</label>
 <input id="imageInput" type="file" accept="image/*">
 
 <img id="preview" alt="फोटो पूर्वदृश्य">
 
-<label>मजकुराची भाषा</label>
+<label for="lang">मजकुराची भाषा</label>
 <select id="lang">
 <option value="mar+eng">मराठी + English</option>
 <option value="mar">मराठी</option>
@@ -101,7 +100,7 @@ Pay ₹250 Yearly
 🔍 फोटोमधील मजकूर काढा
 </button>
 
-<label>ओळखलेला मजकूर</label>
+<label for="result">ओळखलेला मजकूर</label>
 <textarea id="result" placeholder="फोटोमधील मजकूर येथे दिसेल..."></textarea>
 
 <button class="dark" onclick="copyText()">📋 मजकूर कॉपी करा</button>
@@ -138,19 +137,25 @@ const preview = document.getElementById("preview");
 const resultBox = document.getElementById("result");
 const readBtn = document.getElementById("readBtn");
 const wordBtn = document.getElementById("wordBtn");
+const monthlyBtn = document.getElementById("monthlyBtn");
+const yearlyBtn = document.getElementById("yearlyBtn");
 
 let previewUrl = null;
 let membershipActive = false;
 let expiresAt = 0;
+let paymentInProgress = false;
 
 let customerId = localStorage.getItem("tichki_customer_id");
-
 if (!customerId) {
- customerId = crypto.randomUUID();
+ customerId = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + "-" + Math.random().toString(16).slice(2));
  localStorage.setItem("tichki_customer_id", customerId);
 }
 
-/* LOCK BOTH AREAS INITIALLY */
+function setPayButtonsDisabled(disabled) {
+ monthlyBtn.disabled = disabled;
+ yearlyBtn.disabled = disabled;
+}
+
 function lockApp(message) {
  membershipActive = false;
  expiresAt = 0;
@@ -160,7 +165,6 @@ function lockApp(message) {
  statusBox.textContent = message;
 }
 
-/* UNLOCK ONLY AFTER SERVER VERIFICATION */
 function unlockApp(expiry) {
  membershipActive = true;
  expiresAt = Number(expiry);
@@ -177,7 +181,7 @@ function unlockApp(expiry) {
 async function api(action, extra = {}) {
  const response = await fetch(WORKER_URL, {
   method: "POST",
-  headers: {"Content-Type":"application/json"},
+  headers: { "Content-Type": "application/json" },
   body: JSON.stringify({
    action,
    customer_id: customerId,
@@ -185,18 +189,22 @@ async function api(action, extra = {}) {
   })
  });
 
- const data = await response.json();
+ const rawText = await response.text();
+ let data = {};
+ try {
+  data = rawText ? JSON.parse(rawText) : {};
+ } catch {
+  throw new Error("सर्व्हरकडून अवैध प्रतिसाद आला (HTTP " + response.status + ").");
+ }
 
  if (!response.ok) {
- throw new Error(
-  data.error + " : " + JSON.stringify(data.details || {})
- );
-}
+  const detail = data.error?.description || data.error || rawText;
+  throw new Error(detail + " (HTTP " + response.status + ")");
+ }
 
  return data;
 }
 
-/* CHECK MEMBERSHIP */
 async function checkMembership() {
  lockApp("सदस्यत्व तपासत आहे...");
 
@@ -208,12 +216,11 @@ async function checkMembership() {
   } else {
    lockApp("Premium वापरण्यासाठी सदस्यत्व घ्या.");
   }
- } catch (error) {
+ } catch {
   lockApp("सदस्यत्व तपासता आले नाही. इंटरनेट तपासा.");
  }
 }
 
-/* CHECK ACCESS BEFORE EACH PREMIUM ACTION */
 async function ensureAccess() {
  if (!membershipActive || expiresAt <= Date.now()) {
   await checkMembership();
@@ -223,7 +230,6 @@ async function ensureAccess() {
   throw new Error("Premium सदस्यत्व आवश्यक आहे.");
  }
 
- // Confirm current membership with Worker
  const data = await api("check_access");
 
  if (!data.active || Number(data.expires_at) <= Date.now()) {
@@ -235,8 +241,11 @@ async function ensureAccess() {
  return true;
 }
 
-/* BUY PLAN */
 async function buyPlan(plan) {
+ if (paymentInProgress) return;
+ paymentInProgress = true;
+ setPayButtonsDisabled(true);
+
  try {
   if (!window.Razorpay) {
    throw new Error("Razorpay लोड झाले नाही.");
@@ -244,16 +253,18 @@ async function buyPlan(plan) {
 
   statusBox.textContent = "पेमेंट ऑर्डर तयार होत आहे...";
 
-  const order = await api("create_order", {plan});
+  const order = await api("create_order", { plan });
+
+  if (!order.key_id || !order.order_id) {
+   throw new Error("ऑर्डर तपशील अपूर्ण आहे.");
+  }
 
   const checkout = new Razorpay({
    key: order.key_id,
    amount: order.amount,
-   currency: order.currency,
+   currency: order.currency || "INR",
    name: "Tichki Image to Text Premium",
-   description: plan === "monthly"
-    ? "Monthly Membership"
-    : "Yearly Membership",
+   description: plan === "monthly" ? "Monthly Membership" : "Yearly Membership",
    order_id: order.order_id,
 
    handler: async function(response) {
@@ -268,33 +279,53 @@ async function buyPlan(plan) {
 
      if (result.verified) {
       await checkMembership();
-
       if (membershipActive) {
        alert("पेमेंट यशस्वी! Premium सुरू झाले.");
       }
+     } else {
+      lockApp("पेमेंट पडताळणी पूर्ण झाली नाही. मदत घ्या.");
      }
-    } catch(error) {
+    } catch {
      lockApp("पेमेंट पडताळणी अयशस्वी. मदत घ्या.");
+    } finally {
+     paymentInProgress = false;
+     setPayButtonsDisabled(false);
     }
    },
 
    modal: {
     ondismiss: function() {
      statusBox.textContent = "पेमेंट प्रक्रिया पूर्ण झाली नाही.";
+     paymentInProgress = false;
+     setPayButtonsDisabled(false);
     }
    },
 
-   theme: {color:"#1769d2"}
+   theme: { color: "#1769d2" }
+  });
+
+  checkout.on("payment.failed", function(resp) {
+   const reason = resp?.error?.description || "पेमेंट अयशस्वी झाले.";
+   statusBox.textContent = "पेमेंट अयशस्वी: " + reason;
+   paymentInProgress = false;
+   setPayButtonsDisabled(false);
   });
 
   checkout.open();
 
- } catch(error) {
-  statusBox.textContent = "पेमेंट सुरू झाले नाही: " + error.message;
+ } catch (error) {
+  const msg = String(error.message || "");
+  if (msg.toLowerCase().includes("authentication failed")) {
+   statusBox.textContent =
+    "पेमेंट सुरू झाले नाही: सर्व्हरवरील Razorpay Key ID / Secret चुकीचे किंवा वेगळ्या मोडचे आहे.";
+  } else {
+   statusBox.textContent = "पेमेंट सुरू झाले नाही: " + msg;
+  }
+  paymentInProgress = false;
+  setPayButtonsDisabled(false);
  }
 }
 
-/* IMAGE PREVIEW */
 imageInput.addEventListener("change", async function() {
  try {
   await ensureAccess();
@@ -315,14 +346,12 @@ imageInput.addEventListener("change", async function() {
   preview.style.display = "block";
 
   statusBox.textContent = "फोटो निवडला आहे.";
-
- } catch(error) {
+ } catch (error) {
   imageInput.value = "";
   statusBox.textContent = error.message;
  }
 });
 
-/* OCR */
 async function readImage() {
  let worker = null;
 
@@ -330,7 +359,6 @@ async function readImage() {
   await ensureAccess();
 
   const file = imageInput.files && imageInput.files[0];
-
   if (!file) {
    statusBox.textContent = "आधी Gallery मधून फोटो निवडा.";
    return;
@@ -351,30 +379,27 @@ async function readImage() {
    }
   });
 
-  const {data} = await worker.recognize(file);
+  const { data } = await worker.recognize(file);
   resultBox.value = (data.text || "").trim();
 
   statusBox.textContent = resultBox.value
    ? "मजकूर यशस्वीरीत्या काढला."
    : "मजकूर आढळला नाही.";
-
- } catch(error) {
+ } catch (error) {
   statusBox.textContent = error.message;
  } finally {
   if (worker) {
-   try { await worker.terminate(); } catch(e) {}
+   try { await worker.terminate(); } catch {}
   }
   readBtn.disabled = false;
  }
 }
 
-/* COPY TEXT */
 async function copyText() {
  try {
   await ensureAccess();
 
   const text = resultBox.value;
-
   if (!text.trim()) {
    statusBox.textContent = "कॉपी करण्यासाठी मजकूर नाही.";
    return;
@@ -382,19 +407,16 @@ async function copyText() {
 
   await navigator.clipboard.writeText(text);
   statusBox.textContent = "मजकूर कॉपी झाला.";
-
- } catch(error) {
+ } catch (error) {
   statusBox.textContent = error.message;
  }
 }
 
-/* WORD DOWNLOAD */
 async function downloadWord() {
  try {
   await ensureAccess();
 
   const text = resultBox.value;
-
   if (!text.trim()) {
    statusBox.textContent = "आधी मजकूर लिहा.";
    return;
@@ -406,9 +428,9 @@ async function downloadWord() {
 
   wordBtn.disabled = true;
 
-  const {Document, Packer, Paragraph, TextRun} = window.docx;
+  const { Document, Packer, Paragraph, TextRun } = window.docx;
 
-  const paragraphs = text.replace(/\r/g,"").split("\n").map(line =>
+  const paragraphs = text.replace(/\r/g, "").split("\n").map(line =>
    new Paragraph({
     children: [
      new TextRun({
@@ -417,12 +439,12 @@ async function downloadWord() {
       size: 24
      })
     ],
-    spacing: {after:120}
+    spacing: { after: 120 }
    })
   );
 
   const doc = new Document({
-   sections: [{properties:{}, children:paragraphs}]
+   sections: [{ properties: {}, children: paragraphs }]
   });
 
   const blob = await Packer.toBlob(doc);
@@ -438,15 +460,13 @@ async function downloadWord() {
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 
   statusBox.textContent = "Word फाईल डाउनलोड सुरू झाली.";
-
- } catch(error) {
+ } catch (error) {
   statusBox.textContent = error.message;
  } finally {
   wordBtn.disabled = false;
  }
 }
 
-/* CLEAR */
 function clearAll() {
  imageInput.value = "";
  resultBox.value = "";
@@ -461,12 +481,10 @@ function clearAll() {
  statusBox.textContent = "साफ झाले. नवीन फोटो निवडा.";
 }
 
-/* LOCK */
 function logout() {
  lockApp("Premium लॉक केले आहे. पुन्हा सदस्यत्व तपासा.");
 }
 
-/* CHECK AGAIN PERIODICALLY */
 checkMembership();
 
 setInterval(function() {
@@ -476,7 +494,6 @@ setInterval(function() {
   checkMembership();
  }
 }, 60000);
-
 </script>
 </body>
 </html>
